@@ -1,0 +1,1196 @@
+openapi: 3.0.3
+
+info:
+  title: SASCOM API
+  version: 1.0.0
+  description: |
+    REST API SASCOM для взаимодействия с функциональными модулями системы.
+
+    API предоставляет операции аутентификации, работы с элементной базой,
+    проектами и задачами. Для защищённых операций используется Bearer-токен.
+
+servers:
+  - url: https://sascom.ddns.net/api/v1
+    description: SASCOM API
+
+tags:
+  - name: Authentication
+    description: Аутентификация пользователей и управление сессиями.
+  - name: Warehouse
+    description: Работа с элементной базой, характеристиками компонентов и связанными файлами.
+  - name: Projects
+    description: Управление проектами и связанными инженерными данными.
+  - name: Tasks
+    description: Управление задачами и их представлениями.
+
+security:
+  - bearerAuth: []
+
+paths:
+
+  /auth/login:
+    post:
+      tags:
+        - Authentication
+      summary: Вход в систему
+      description: |
+        Выполняет аутентификацию пользователя по идентификатору и паролю.
+        Для этого запроса токен авторизации не требуется.
+      operationId: login
+      security: []
+      requestBody:
+        required: true
+        description: Учётные данные пользователя.
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+            example:
+              login: engineer
+              password: "********"
+      responses:
+        '200':
+          description: Аутентификация выполнена успешно. Возвращён токен доступа.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResponse'
+        '400':
+          description: Запрос содержит некорректные данные.
+        '401':
+          description: Неверный идентификатор пользователя или пароль.
+        '429':
+          description: Превышено допустимое количество попыток аутентификации.
+        '500':
+          description: Внутренняя ошибка сервера.
+
+  /auth/logout:
+    post:
+      tags:
+        - Authentication
+      summary: Выход из системы
+      description: Завершает текущую пользовательскую сессию.
+      operationId: logout
+      responses:
+        '204':
+          description: Сессия завершена. Тело ответа отсутствует.
+        '401':
+          description: Запрос не авторизован или токен недействителен.
+
+  /warehouse/components:
+    get:
+      tags:
+        - Warehouse
+      summary: Получение списка компонентов
+      description: |
+        Возвращает список компонентов с возможностью постраничного вывода
+        и фильтрации по производителю, категории и наличию низкого остатка.
+      operationId: getComponents
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+        - in: query
+          name: manufacturer
+          schema:
+            type: string
+          description: Фильтр по наименованию производителя.
+          example: Vishay
+        - in: query
+          name: category
+          schema:
+            type: string
+          description: Фильтр по категории компонентов.
+          example: Resistors
+        - in: query
+          name: low_stock_only
+          schema:
+            type: boolean
+            default: false
+          description: |
+            Если true, возвращаются только компоненты,
+            количество которых соответствует условию низкого остатка.
+          example: false
+      responses:
+        '200':
+          description: Список компонентов, соответствующий параметрам запроса.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ComponentList'
+        '401':
+          description: Требуется авторизация.
+
+    post:
+      tags:
+        - Warehouse
+      summary: Создание компонента
+      description: Добавляет новый компонент в элементную базу.
+      operationId: createComponent
+      requestBody:
+        required: true
+        description: Данные создаваемого компонента.
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ComponentCreate'
+            example:
+              name: Resistor 10 kOhm
+              manufacturer: Vishay
+              mpn: CRCW060310K0FKEA
+              category: Resistors
+      responses:
+        '201':
+          description: Компонент создан.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Component'
+        '400':
+          description: Переданы некорректные данные компонента.
+        '401':
+          description: Требуется авторизация.
+
+  /warehouse/components/{component_id}:
+    parameters:
+      - $ref: '#/components/parameters/ComponentId'
+
+    get:
+      tags:
+        - Warehouse
+      summary: Получение компонента
+      description: Возвращает сведения о компоненте по его идентификатору.
+      operationId: getComponent
+      responses:
+        '200':
+          description: Сведения о компоненте.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Component'
+        '401':
+          description: Требуется авторизация.
+        '404':
+          description: Компонент с указанным идентификатором не найден.
+
+    put:
+      tags:
+        - Warehouse
+      summary: Обновление компонента
+      description: Обновляет сведения о компоненте по его идентификатору.
+      operationId: updateComponent
+      requestBody:
+        required: true
+        description: Данные компонента для обновления.
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ComponentUpdate'
+      responses:
+        '200':
+          description: Компонент обновлён.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Component'
+        '400':
+          description: Переданы некорректные данные компонента.
+        '401':
+          description: Требуется авторизация.
+        '404':
+          description: Компонент с указанным идентификатором не найден.
+
+    delete:
+      tags:
+        - Warehouse
+      summary: Удаление компонента
+      description: Удаляет компонент из элементной базы по его идентификатору.
+      operationId: deleteComponent
+      responses:
+        '204':
+          description: Компонент удалён. Тело ответа отсутствует.
+        '401':
+          description: Требуется авторизация.
+        '404':
+          description: Компонент с указанным идентификатором не найден.
+
+  /warehouse/components/{component_id}/datasheet:
+    parameters:
+      - $ref: '#/components/parameters/ComponentId'
+    get:
+      tags:
+        - Warehouse
+      summary: Получение datasheet компонента
+      description: Возвращает файл технической документации компонента в формате PDF.
+      operationId: getComponentDatasheet
+      responses:
+        '200':
+          description: Файл datasheet компонента.
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        '401':
+          description: Требуется авторизация.
+        '404':
+          description: Datasheet для указанного компонента не найден.
+
+    post:
+      tags:
+        - Warehouse
+      summary: Загрузка datasheet
+      description: Загружает PDF-файл технической документации для компонента.
+      operationId: uploadComponentDatasheet
+      requestBody:
+        required: true
+        description: Файл datasheet в формате PDF.
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - file
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: Загружаемый файл.
+      responses:
+        '201':
+          description: Datasheet загружен.
+        '400':
+          description: Файл не соответствует требованиям запроса.
+        '401':
+          description: Требуется авторизация.
+
+  /warehouse/components/{component_id}/model-3d:
+    parameters:
+      - $ref: '#/components/parameters/ComponentId'
+    get:
+      tags:
+        - Warehouse
+      summary: Получение 3D-модели компонента
+      description: Возвращает архив с 3D-моделью указанного компонента.
+      operationId: getComponent3dModel
+      responses:
+        '200':
+          description: Архив с 3D-моделью компонента.
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        '401':
+          description: Требуется авторизация.
+        '404':
+          description: 3D-модель для указанного компонента не найдена.
+
+  /warehouse/import/csv:
+    post:
+      tags:
+        - Warehouse
+      summary: Импорт компонентов из CSV
+      description: Загружает файл CSV и импортирует содержащиеся в нём данные компонентов.
+      operationId: importComponentsCsv
+      requestBody:
+        required: true
+        description: CSV-файл с данными компонентов.
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - file
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: CSV-файл для импорта.
+      responses:
+        '200':
+          description: Импорт выполнен.
+        '400':
+          description: Файл имеет некорректный формат или содержит недопустимые данные.
+        '401':
+          description: Требуется авторизация.
+
+  /warehouse/import/digikey:
+    post:
+      tags:
+        - Warehouse
+      summary: Импорт компонента из Digi-Key
+      description: Импортирует сведения о компоненте по URL на сайте Digi-Key.
+      operationId: importFromDigiKey
+      requestBody:
+        required: true
+        description: URL страницы компонента на Digi-Key.
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DigiKeyImportRequest'
+            example:
+              url: https://www.digikey.com/en/products/detail/example
+      responses:
+        '201':
+          description: Компонент импортирован.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Component'
+        '400':
+          description: URL или переданные данные некорректны.
+        '401':
+          description: Требуется авторизация.
+
+  /projects:
+    get:
+      tags:
+        - Projects
+      summary: Получение списка проектов
+      description: Возвращает список проектов, доступных пользователю.
+      operationId: getProjects
+      responses:
+        '200':
+          description: Список проектов.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Project'
+        '401':
+          description: Требуется авторизация.
+
+    post:
+      tags:
+        - Projects
+      summary: Создание проекта
+      description: Создаёт проект с переданными параметрами.
+      operationId: createProject
+      requestBody:
+        required: true
+        description: Данные нового проекта.
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProjectCreate'
+            example:
+              name: Example Project
+              description: Демонстрационный проект.
+      responses:
+        '201':
+          description: Проект создан.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Project'
+        '400':
+          description: Переданы некорректные данные проекта.
+        '401':
+          description: Требуется авторизация.
+
+  /projects/{project_id}:
+    parameters:
+      - $ref: '#/components/parameters/ProjectId'
+
+    get:
+      tags:
+        - Projects
+      summary: Получение проекта
+      description: Возвращает сведения о проекте по его идентификатору.
+      operationId: getProject
+      responses:
+        '200':
+          description: Сведения о проекте.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Project'
+        '401':
+          description: Требуется авторизация.
+        '404':
+          description: Проект с указанным идентификатором не найден.
+
+    put:
+      tags:
+        - Projects
+      summary: Обновление проекта
+      description: Обновляет сведения о проекте по его идентификатору.
+      operationId: updateProject
+      requestBody:
+        required: true
+        description: Данные проекта для обновления.
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProjectUpdate'
+      responses:
+        '200':
+          description: Проект обновлён.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Project'
+        '401':
+          description: Требуется авторизация.
+        '404':
+          description: Проект с указанным идентификатором не найден.
+
+    delete:
+      tags:
+        - Projects
+      summary: Удаление проекта
+      description: Удаляет проект по его идентификатору.
+      operationId: deleteProject
+      responses:
+        '204':
+          description: Проект удалён. Тело ответа отсутствует.
+        '401':
+          description: Требуется авторизация.
+        '404':
+          description: Проект с указанным идентификатором не найден.
+
+  /projects/{project_id}/status:
+    parameters:
+      - $ref: '#/components/parameters/ProjectId'
+    patch:
+      tags:
+        - Projects
+      summary: Изменение статуса проекта
+      description: Изменяет статус проекта в соответствии с переданным значением.
+      operationId: updateProjectStatus
+      requestBody:
+        required: true
+        description: Новый статус проекта.
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProjectStatusUpdate'
+            example:
+              status: active
+      responses:
+        '200':
+          description: Статус проекта изменён.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Project'
+        '400':
+          description: Передан недопустимый статус проекта.
+        '401':
+          description: Требуется авторизация.
+
+  /projects/{project_id}/overview:
+    parameters:
+      - $ref: '#/components/parameters/ProjectId'
+    get:
+      tags:
+        - Projects
+      summary: Получение обзора проекта
+      description: Возвращает сводные данные проекта.
+      operationId: getProjectOverview
+      responses:
+        '200':
+          description: Сводные данные проекта.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectOverview'
+        '401':
+          description: Требуется авторизация.
+        '404':
+          description: Проект с указанным идентификатором не найден.
+
+  /projects/{project_id}/components:
+    parameters:
+      - $ref: '#/components/parameters/ProjectId'
+    get:
+      tags:
+        - Projects
+      summary: Получение элементной базы проекта
+      description: Возвращает список компонентов, связанных с проектом.
+      operationId: getProjectComponents
+      responses:
+        '200':
+          description: Список компонентов проекта.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Component'
+        '401':
+          description: Требуется авторизация.
+
+  /projects/{project_id}/architecture/graph:
+    parameters:
+      - $ref: '#/components/parameters/ProjectId'
+    get:
+      tags:
+        - Projects
+      summary: Получение архитектурного графа
+      description: Возвращает узлы и связи архитектурного графа проекта.
+      operationId: getArchitectureGraph
+      responses:
+        '200':
+          description: Архитектурный граф проекта.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ArchitectureGraph'
+        '401':
+          description: Требуется авторизация.
+
+    put:
+      tags:
+        - Projects
+      summary: Обновление архитектурного графа
+      description: Сохраняет переданную структуру архитектурного графа проекта.
+      operationId: updateArchitectureGraph
+      requestBody:
+        required: true
+        description: Структура архитектурного графа.
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ArchitectureGraph'
+      responses:
+        '200':
+          description: Архитектурный граф обновлён.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ArchitectureGraph'
+        '400':
+          description: Передана некорректная структура графа.
+        '401':
+          description: Требуется авторизация.
+
+  /projects/{project_id}/changelog:
+    parameters:
+      - $ref: '#/components/parameters/ProjectId'
+    get:
+      tags:
+        - Projects
+      summary: Получение журнала изменений проекта
+      description: Возвращает журнал изменений проекта с возможностью фильтрации по типу.
+      operationId: getProjectChangelog
+      parameters:
+        - in: query
+          name: type
+          schema:
+            type: string
+            enum:
+              - file
+              - schematic
+              - architecture
+              - bom
+              - note
+          description: |
+            Тип записи журнала изменений.
+            Если параметр указан, возвращаются записи соответствующего типа.
+          example: architecture
+      responses:
+        '200':
+          description: Журнал изменений проекта.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ChangeLogEntry'
+        '401':
+          description: Требуется авторизация.
+
+  /tasks:
+    get:
+      tags:
+        - Tasks
+      summary: Получение списка задач
+      description: |
+        Возвращает список задач с возможностью фильтрации по проекту,
+        исполнителю, статусу и представлению.
+      operationId: getTasks
+      parameters:
+        - in: query
+          name: project_id
+          schema:
+            type: string
+          description: Идентификатор проекта для фильтрации задач.
+          example: project-001
+        - in: query
+          name: assignee_id
+          schema:
+            type: string
+          description: Идентификатор исполнителя для фильтрации задач.
+          example: user-001
+        - in: query
+          name: status
+          schema:
+            type: string
+            enum:
+              - todo
+              - in_progress
+              - review
+              - done
+          description: Фильтр по статусу задачи.
+          example: in_progress
+        - in: query
+          name: my_tasks_only
+          schema:
+            type: boolean
+            default: false
+          description: Если true, возвращаются только задачи текущего пользователя.
+          example: false
+        - in: query
+          name: view
+          schema:
+            type: string
+            enum:
+              - board
+              - list
+            default: board
+          description: Представление списка задач.
+          example: board
+      responses:
+        '200':
+          description: Список задач, соответствующий параметрам запроса.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskList'
+        '401':
+          description: Требуется авторизация.
+
+    post:
+      tags:
+        - Tasks
+      summary: Создание задачи
+      description: Создаёт задачу в указанном проекте.
+      operationId: createTask
+      requestBody:
+        required: true
+        description: Данные создаваемой задачи.
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TaskCreate'
+            example:
+              title: Проверить спецификацию
+              description: Проверить актуальность данных.
+              project_id: project-001
+              assignee_id: user-001
+              status: todo
+      responses:
+        '201':
+          description: Задача создана.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+        '400':
+          description: Переданы некорректные данные задачи.
+        '401':
+          description: Требуется авторизация.
+
+  /tasks/{task_id}:
+    parameters:
+      - $ref: '#/components/parameters/TaskId'
+
+    get:
+      tags:
+        - Tasks
+      summary: Получение задачи
+      description: Возвращает сведения о задаче по её идентификатору.
+      operationId: getTask
+      responses:
+        '200':
+          description: Сведения о задаче.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+        '401':
+          description: Требуется авторизация.
+        '404':
+          description: Задача с указанным идентификатором не найдена.
+
+    put:
+      tags:
+        - Tasks
+      summary: Обновление задачи
+      description: Обновляет сведения о задаче по её идентификатору.
+      operationId: updateTask
+      requestBody:
+        required: true
+        description: Данные задачи для обновления.
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TaskUpdate'
+      responses:
+        '200':
+          description: Задача обновлена.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+        '400':
+          description: Переданы некорректные данные задачи.
+        '401':
+          description: Требуется авторизация.
+        '404':
+          description: Задача с указанным идентификатором не найдена.
+
+    delete:
+      tags:
+        - Tasks
+      summary: Удаление задачи
+      description: Удаляет задачу по её идентификатору.
+      operationId: deleteTask
+      responses:
+        '204':
+          description: Задача удалена. Тело ответа отсутствует.
+        '401':
+          description: Требуется авторизация.
+        '404':
+          description: Задача с указанным идентификатором не найдена.
+
+  /tasks/{task_id}/status:
+    parameters:
+      - $ref: '#/components/parameters/TaskId'
+    patch:
+      tags:
+        - Tasks
+      summary: Изменение статуса задачи
+      description: Изменяет статус задачи в соответствии с переданным значением.
+      operationId: updateTaskStatus
+      requestBody:
+        required: true
+        description: Новый статус задачи.
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TaskStatusUpdate'
+            example:
+              status: in_progress
+      responses:
+        '200':
+          description: Статус задачи изменён.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+        '400':
+          description: Передан недопустимый статус задачи.
+        '401':
+          description: Требуется авторизация.
+        '404':
+          description: Задача с указанным идентификатором не найдена.
+
+components:
+
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: |
+        Авторизация запросов с использованием Bearer-токена,
+        полученного при входе в систему.
+
+  parameters:
+
+    Page:
+      name: page
+      in: query
+      description: |
+        Номер страницы результатов.
+        Нумерация начинается с 1.
+      schema:
+        type: integer
+        minimum: 1
+        default: 1
+      example: 1
+
+    Limit:
+      name: limit
+      in: query
+      description: |
+        Количество элементов, возвращаемых на одной странице.
+        Допустимый диапазон — от 1 до 200.
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 200
+        default: 50
+      example: 50
+
+    ComponentId:
+      name: component_id
+      in: path
+      required: true
+      description: Идентификатор компонента.
+      schema:
+        type: string
+      example: component-001
+
+    ProjectId:
+      name: project_id
+      in: path
+      required: true
+      description: Идентификатор проекта.
+      schema:
+        type: string
+      example: project-001
+
+    TaskId:
+      name: task_id
+      in: path
+      required: true
+      description: Идентификатор задачи.
+      schema:
+        type: string
+      example: task-001
+
+  schemas:
+
+    LoginRequest:
+      type: object
+      description: Учётные данные пользователя для входа в систему.
+      required:
+        - login
+        - password
+      properties:
+        login:
+          type: string
+          description: Идентификатор пользователя.
+          example: engineer
+        password:
+          type: string
+          format: password
+          description: Пароль пользователя.
+          example: "********"
+
+    LoginResponse:
+      type: object
+      description: Данные, возвращаемые после успешной аутентификации.
+      required:
+        - access_token
+        - token_type
+        - expires_in
+      properties:
+        access_token:
+          type: string
+          description: Токен доступа для авторизации последующих запросов.
+          example: eyJhbGciOi...
+        token_type:
+          type: string
+          description: Тип токена авторизации.
+          example: Bearer
+        expires_in:
+          type: integer
+          description: Срок действия токена в секундах.
+          example: 3600
+
+    ComponentCreate:
+      type: object
+      description: Данные для создания электронного компонента.
+      required:
+        - name
+      properties:
+        name:
+          type: string
+          description: Наименование компонента.
+          example: Resistor 10 kOhm
+        manufacturer:
+          type: string
+          description: Производитель компонента.
+          example: Vishay
+        mpn:
+          type: string
+          description: Каталожный номер компонента производителя (MPN).
+          example: CRCW060310K0FKEA
+        category:
+          type: string
+          description: Категория компонента.
+          example: Resistors
+
+    ComponentUpdate:
+      description: Данные компонента для обновления.
+      allOf:
+        - $ref: '#/components/schemas/ComponentCreate'
+
+    Component:
+      description: Электронный компонент с данными, используемыми в системе.
+      allOf:
+        - $ref: '#/components/schemas/ComponentCreate'
+        - type: object
+          properties:
+            id:
+              type: string
+              description: Уникальный идентификатор компонента.
+              example: component-001
+            quantity:
+              type: integer
+              minimum: 0
+              description: Количество компонентов, доступных в системе.
+              example: 15
+
+    ComponentList:
+      type: object
+      description: Результат получения списка компонентов с данными пагинации.
+      properties:
+        items:
+          type: array
+          description: Список компонентов на текущей странице.
+          items:
+            $ref: '#/components/schemas/Component'
+        page:
+          type: integer
+          description: Номер текущей страницы.
+          example: 1
+        limit:
+          type: integer
+          description: Количество элементов на странице.
+          example: 50
+        total:
+          type: integer
+          description: Общее количество компонентов, соответствующих запросу.
+          example: 125
+
+    DigiKeyImportRequest:
+      type: object
+      description: Данные для импорта компонента с сайта Digi-Key.
+      required:
+        - url
+      properties:
+        url:
+          type: string
+          format: uri
+          description: URL страницы компонента на сайте Digi-Key.
+          example: https://www.digikey.com/en/products/detail/example
+
+    ProjectCreate:
+      type: object
+      description: Данные для создания проекта.
+      required:
+        - name
+      properties:
+        name:
+          type: string
+          description: Наименование проекта.
+          example: Example Project
+        description:
+          type: string
+          description: Описание проекта.
+          example: Демонстрационный проект.
+
+    ProjectUpdate:
+      description: Данные проекта для обновления.
+      allOf:
+        - $ref: '#/components/schemas/ProjectCreate'
+
+    Project:
+      description: Проект и его основные сведения.
+      allOf:
+        - $ref: '#/components/schemas/ProjectCreate'
+        - type: object
+          properties:
+            id:
+              type: string
+              description: Уникальный идентификатор проекта.
+              example: project-001
+            status:
+              type: string
+              description: Текущий статус проекта.
+              enum:
+                - active
+                - paused
+                - completed
+                - archived
+              example: active
+
+    ProjectStatusUpdate:
+      type: object
+      description: Данные для изменения статуса проекта.
+      required:
+        - status
+      properties:
+        status:
+          type: string
+          description: Новый статус проекта.
+          enum:
+            - active
+            - paused
+            - completed
+            - archived
+          example: active
+
+    ProjectOverview:
+      type: object
+      description: Сводная информация о проекте.
+      properties:
+        project:
+          description: Основные сведения о проекте.
+          $ref: '#/components/schemas/Project'
+        components_count:
+          type: integer
+          description: Количество компонентов, связанных с проектом.
+          example: 25
+        files_count:
+          type: integer
+          description: Количество файлов проекта.
+          example: 12
+        architecture_available:
+          type: boolean
+          description: Признак наличия архитектурного графа проекта.
+          example: true
+
+    ArchitectureGraph:
+      type: object
+      description: Архитектурный граф проекта, состоящий из узлов и связей.
+      properties:
+        nodes:
+          type: array
+          description: Узлы архитектурного графа.
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+                description: Идентификатор узла.
+                example: node-001
+              label:
+                type: string
+                description: Отображаемое название узла.
+                example: Controller
+        edges:
+          type: array
+          description: Связи между узлами архитектурного графа.
+          items:
+            type: object
+            properties:
+              source:
+                type: string
+                description: Идентификатор исходного узла связи.
+                example: node-001
+              target:
+                type: string
+                description: Идентификатор целевого узла связи.
+                example: node-002
+
+    ChangeLogEntry:
+      type: object
+      description: Запись журнала изменений проекта.
+      properties:
+        id:
+          type: string
+          description: Идентификатор записи.
+          example: change-001
+        type:
+          type: string
+          description: Тип изменения.
+          example: architecture
+        description:
+          type: string
+          description: Описание внесённого изменения.
+          example: Обновлена архитектура проекта.
+        created_at:
+          type: string
+          format: date-time
+          description: Дата и время создания записи.
+          example: '2026-01-15T10:30:00Z'
+
+    TaskCreate:
+      type: object
+      description: Данные для создания задачи.
+      required:
+        - title
+        - project_id
+      properties:
+        title:
+          type: string
+          description: Название задачи.
+          example: Проверить спецификацию
+        description:
+          type: string
+          description: Подробное описание задачи.
+          example: Проверить актуальность данных в спецификации.
+        project_id:
+          type: string
+          description: Идентификатор проекта, к которому относится задача.
+          example: project-001
+        assignee_id:
+          type: string
+          description: Идентификатор назначенного исполнителя.
+          example: user-001
+        status:
+          type: string
+          description: Статус задачи.
+          enum:
+            - todo
+            - in_progress
+            - review
+            - done
+          default: todo
+          example: todo
+
+    TaskUpdate:
+      description: Данные задачи для обновления.
+      allOf:
+        - $ref: '#/components/schemas/TaskCreate'
+
+    Task:
+      description: Задача и её основные сведения.
+      allOf:
+        - $ref: '#/components/schemas/TaskCreate'
+        - type: object
+          properties:
+            id:
+              type: string
+              description: Уникальный идентификатор задачи.
+              example: task-001
+            priority:
+              type: string
+              description: Приоритет задачи.
+              enum:
+                - high
+                - medium
+                - low
+              example: medium
+            created_at:
+              type: string
+              format: date-time
+              description: Дата и время создания задачи.
+              example: '2026-01-15T10:30:00Z'
+
+    TaskList:
+      type: object
+      description: Результат получения списка задач.
+      properties:
+        items:
+          type: array
+          description: Список задач.
+          items:
+            $ref: '#/components/schemas/Task'
+        total:
+          type: integer
+          description: Общее количество задач, соответствующих запросу.
+          example: 42
+
+    TaskStatusUpdate:
+      type: object
+      description: Данные для изменения статуса задачи.
+      required:
+        - status
+      properties:
+        status:
+          type: string
+          description: Новый статус задачи.
+          enum:
+            - todo
+            - in_progress
+            - review
+            - done
+          example: in_progress
