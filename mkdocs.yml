@@ -28,14 +28,14 @@ nav:
       - Доски: user-guide/boards.md
       - Команда: user-guide/team.md
 
-  - API Reference: api-reference/index.md
-
   - Справочник:
       - Обзор: reference/index.md
       - Часто задаваемые вопросы: reference/faq.md
       - Глоссарий: reference/glossary.md
       - История изменений: reference/changelog.md
 
+  - API Reference: api-reference/index.md
+  
   - Проект: about/index.md
 
 theme:

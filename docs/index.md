@@ -17,14 +17,6 @@ SasCom — это набор инструментов разработчика �
 
 <div class="grid cards" markdown>
 
--   :material-account-outline: **Руководство пользователя**
-
-    ---
-
-    Руководство пользователя по работе с основными разделами системы.
-
-    [:octicons-arrow-right-24: Перейти к руководству](user-guide/index.md)
-
 -   :material-rocket-launch-outline: **Начало работы**
 
     ---
@@ -33,13 +25,13 @@ SasCom — это набор инструментов разработчика �
 
     [:octicons-arrow-right-24: Перейти к началу работы](getting-started/overview.md)
 
--   :material-api: **API Reference**
+-   :material-account-outline: **Руководство пользователя**
 
     ---
 
-    Справочная информация по API системы.
+    Руководство пользователя по работе с основными разделами системы.
 
-    [:octicons-arrow-right-24: Перейти к API Reference](api-reference/index.md)
+    [:octicons-arrow-right-24: Перейти к руководству](user-guide/index.md)
 
 -   :material-book-open-variant: **Справочник**
 
@@ -48,6 +40,14 @@ SasCom — это набор инструментов разработчика �
     FAQ, глоссарий и история изменений системы.
 
     [:octicons-arrow-right-24: Перейти к справочнику](reference/index.md)
+
+-   :material-api: **API Reference**
+
+    ---
+
+    Справочная информация по API системы.
+
+    [:octicons-arrow-right-24: Перейти к API Reference](api-reference/index.md)
 
 </div>
 
